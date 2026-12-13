@@ -244,5 +244,25 @@ namespace Controller
 
       return count;
     }
+
+    std::optional<engine_key>
+    bind_bridge::
+    reload_key (int client) noexcept
+    {
+      const PlayerKeyState& ks (playerKeys[client]);
+
+      for (const char* command: {"+usereload", "+reload"})
+      {
+        for (engine_key k: mapping::keys ())
+        {
+          const char* const bound (key_binding (ks, static_cast<int> (k)));
+
+          if (bound != nullptr && Game::I_stricmp (bound, command) == 0)
+            return k;
+        }
+      }
+
+      return std::nullopt;
+    }
   }
 }

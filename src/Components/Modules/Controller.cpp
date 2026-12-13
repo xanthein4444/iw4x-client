@@ -3,7 +3,9 @@
 #include "Dedicated.hpp"
 #include "Renderer.hpp"
 
+#include "../../Controller/Engine/Bind.hpp"
 #include "../../Controller/Engine/Hook.hpp"
+#include "../../Controller/Engine/Key.hpp"
 #include "../../Controller/Mapping/Platform.hpp"
 
 namespace Components
@@ -54,7 +56,19 @@ namespace Components
       return nullptr;
     }
 
-    return ::Controller::mapping::platform_string(key, ::Controller::engine::active_glyph_family());
+    const auto family = ::Controller::engine::active_glyph_family();
+
+    // The low ammo warning draws this one as it is, without filling in the
+    // reload binding, so name the bound button here. With no pad key on
+    // reload it stays the plain "Reload".
+    //
+    if (std::strcmp(key, "PLATFORM_RELOAD") == 0)
+    {
+      const auto button = ::Controller::engine::bind_bridge::reload_key(::Controller::engine::local_client);
+      return button ? ::Controller::mapping::reload_string(*button, family) : nullptr;
+    }
+
+    return ::Controller::mapping::platform_string(key, family);
   }
 
   Game::Material* Controller::TextGlyphMaterial(const char* name, const Game::Material* base)

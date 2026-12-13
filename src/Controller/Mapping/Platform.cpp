@@ -17,11 +17,12 @@ namespace Controller
       // engine_key has that value (0x01 A, 0x02 B, 0x03 X, 0x04 Y, ...), the
       // same codes the console font uses for its button glyphs.
       //
-      // PLATFORM_RELOAD is left alone: the weapon HUD draws the reload
-      // button next to it already.
-      //
       // The hints that name a binding keep &&1, which the engine fills in
       // with the bound button, and take the console wording around it.
+      //
+      // PLATFORM_RELOAD is not here. The low ammo warning draws it as it is,
+      // without filling in a binding, so reload_string() puts the bound
+      // button in front of it instead.
       //
       struct platform_entry
       {
@@ -100,6 +101,11 @@ namespace Controller
       //
       std::string expanded[2][platform_count];
       std::once_flag expanded_once;
+
+      // The same for "Reload", once for each button it can be bound to.
+      //
+      std::string reload_expanded[2][engine_key_count];
+      std::once_flag reload_once;
     }
 
     const char*
@@ -126,6 +132,27 @@ namespace Controller
       }
 
       return nullptr;
+    }
+
+    const char*
+    reload_string (engine_key k, glyph_family f) noexcept
+    {
+      std::call_once (reload_once, []
+      {
+        for (engine_key b: keys ())
+        {
+          if (const char* g = glyph_for (b, glyph_family::xbox))
+            reload_expanded[0][key_index (b)] = std::string (g) + " Reload";
+
+          if (const char* g = glyph_for (b, glyph_family::playstation))
+            reload_expanded[1][key_index (b)] = std::string (g) + " Reload";
+        }
+      });
+
+      const std::string& s (
+        reload_expanded[f == glyph_family::playstation ? 1 : 0][key_index (k)]);
+
+      return s.empty () ? nullptr : s.c_str ();
     }
   }
 }

@@ -4,6 +4,9 @@
 
 #include "../Context.hpp"
 #include "Dvar.hpp"
+#include "../Mapping/Key.hpp"
+
+#include <optional>
 
 namespace Controller
 {
@@ -37,6 +40,14 @@ namespace Controller
                     bool controller_in_use,
                     const char* command,
                     int (&keys_out)[2]) noexcept;
+
+      // Return the controller key bound to reload: +usereload, or failing
+      // that +reload, which a console bind can still put on a pad key.
+      // Commands are compared without regard to case, as the engine runs
+      // them.
+      //
+      static std::optional<mapping::engine_key>
+      reload_key (int client) noexcept;
 
     private:
       void

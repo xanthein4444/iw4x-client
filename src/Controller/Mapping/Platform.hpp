@@ -18,5 +18,12 @@ namespace Controller
     //
     const char*
     platform_string (const char* key, glyph_family) noexcept;
+
+    // Return the low ammo warning's "Reload" with the glyph of the given
+    // button in front, or nullptr if the button has no glyph. The returned
+    // string stays valid for the lifetime of the process.
+    //
+    const char*
+    reload_string (engine_key, glyph_family) noexcept;
   }
 }
