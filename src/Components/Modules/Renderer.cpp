@@ -148,6 +148,9 @@ namespace Components
   // more wrong than a GPU reset. So we let the error through rather than
   // restart over and over.
   //
+  // We print on the main thread, since Logger::Frame() only flushes other
+  // threads' messages while a local server runs.
+  //
   bool Renderer::RB_RecoverDevice (HRESULT result)
   {
     if (result != D3DERR_DRIVERINTERNALERROR &&
@@ -163,10 +166,14 @@ namespace Components
 
     replacingDevice = true;
 
-    Logger::Print ("Restarting the renderer since the graphics device was lost (error {:#x})\n",
-                   static_cast<std::uint32_t> (result));
+    Scheduler::Once ([result]
+    {
+      Logger::Print ("Restarting the renderer since the graphics device was lost (error {:#x})\n",
+                     static_cast<std::uint32_t> (result));
 
-    Scheduler::Once ([] {Command::Execute ("vid_restart", false);}, Scheduler::Pipeline::MAIN);
+      Command::Execute ("vid_restart", false);
+    }, Scheduler::Pipeline::MAIN);
+
     return true;
   }
 
