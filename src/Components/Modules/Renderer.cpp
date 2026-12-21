@@ -199,6 +199,12 @@ namespace Components
     if (const int at (replacedDeviceAt); at != 0 && Game::Sys_Milliseconds () - at < 30000)
       return false;
 
+    // vid_restart does nothing while a local server runs, so we would skip
+    // frames for good.
+    //
+    if ((*Game::sv_running)->current.enabled)
+      return false;
+
     replacingDevice = true;
 
     Scheduler::Once ([result]
