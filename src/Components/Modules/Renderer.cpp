@@ -2,6 +2,12 @@
 #include "Events.hpp"
 #include "Maps.hpp"
 
+// A driver error from the WDK's d3dumddi.h, missing from d3d9.h.
+//
+#define _FACD3DDDI  0x876
+#define MAKE_D3DDDIHRESULT(code)  MAKE_HRESULT(1, _FACD3DDDI, code)
+#define D3DDDIERR_INVALIDINSTRUCTION            MAKE_D3DDDIHRESULT(2162)
+
 namespace Components
 {
   Utils::Signal<Renderer::BackendCallback> Renderer::BackendFrameSignal;
@@ -30,6 +36,12 @@ namespace Components
     //
     std::atomic<bool> replacingDevice (false);
     std::atomic<int> replacedDeviceAt (0);
+
+    // First and last failure of the current D3DDDIERR_INVALIDINSTRUCTION run
+    // (render thread only).
+    //
+    int invalidInstructionSince (0);
+    int invalidInstructionAt (0);
   }
 
   float pink[4] = { 1.0f, 0.5f, 0.0f, 1.0f };
@@ -148,14 +160,37 @@ namespace Components
   // more wrong than a GPU reset. So we let the error through rather than
   // restart over and over.
   //
+  // Present() also fails with D3DDDIERR_INVALIDINSTRUCTION when the window
+  // comes back from Win+D. We skip the frame, as the engine does for a lost
+  // device, and replace the device if the failures go on for 2 seconds.
+  //
   // We print on the main thread, since Logger::Frame() only flushes other
   // threads' messages while a local server runs.
   //
   bool Renderer::RB_RecoverDevice (HRESULT result)
   {
-    if (result != D3DERR_DRIVERINTERNALERROR &&
-        result != D3DERR_DEVICEREMOVED &&
-        result != D3DERR_DEVICEHUNG)
+    if (result == D3DDDIERR_INVALIDINSTRUCTION)
+    {
+      // 500 ms without a failure (30 frames at 60 fps) ends a run.
+      //
+      const int now (Game::Sys_Milliseconds ());
+
+      if (invalidInstructionAt == 0 || now - invalidInstructionAt > 500)
+      {
+        invalidInstructionSince = now;
+
+        Scheduler::Once ([] {Logger::Print ("Direct3DDevice9::Present failed with D3DDDIERR_INVALIDINSTRUCTION, skipping frames\n");},
+                         Scheduler::Pipeline::MAIN);
+      }
+
+      invalidInstructionAt = now;
+
+      if (now - invalidInstructionSince < 2000)
+        return true;
+    }
+    else if (result != D3DERR_DRIVERINTERNALERROR &&
+             result != D3DERR_DEVICEREMOVED &&
+             result != D3DERR_DEVICEHUNG)
       return false;
 
     if (replacingDevice)
